@@ -40,9 +40,11 @@ jobs:
           test -d "$APP"
           mkdir -p "$RUNNER_TEMP/ipa/Payload" "$RUNNER_TEMP/wda-artifact"
           ditto "$APP" "$RUNNER_TEMP/ipa/Payload/WebDriverAgentRunner-Runner.app"
+          # Debug symbols are not part of an installable app and can confuse signing tools.
+          find "$RUNNER_TEMP/ipa/Payload" -name '*.dSYM' -type d -prune -exec rm -rf {} +
           (
             cd "$RUNNER_TEMP/ipa"
-            ditto -c -k --sequesterRsrc Payload "$RUNNER_TEMP/wda-artifact/WebDriverAgentRunner-unsigned.ipa"
+            ditto -c -k --sequesterRsrc --keepParent Payload "$RUNNER_TEMP/wda-artifact/WebDriverAgentRunner-unsigned.ipa"
           )
           unzip -l "$RUNNER_TEMP/wda-artifact/WebDriverAgentRunner-unsigned.ipa" | head -30
           ls -lh "$RUNNER_TEMP/wda-artifact/WebDriverAgentRunner-unsigned.ipa"
