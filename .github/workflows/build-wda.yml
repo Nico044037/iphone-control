@@ -1,0 +1,51 @@
+name: Build WebDriverAgent for a physical iPhone
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-wda.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Check out upstream Appium WebDriverAgent
+        uses: actions/checkout@v4
+        with:
+          repository: appium/WebDriverAgent
+          ref: master
+          path: WebDriverAgent
+
+      - name: Build WebDriverAgent for generic iOS device
+        working-directory: WebDriverAgent
+        run: |
+          set -o pipefail
+          xcodebuild clean build-for-testing \
+            -project WebDriverAgent.xcodeproj \
+            -derivedDataPath "$RUNNER_TEMP/wda-derived" \
+            -scheme WebDriverAgentRunner \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package build output for download
+        run: |
+          APP="$RUNNER_TEMP/wda-derived/Build/Products/Debug-iphoneos/WebDriverAgentRunner-Runner.app"
+          test -d "$APP"
+          mkdir -p "$RUNNER_TEMP/wda-artifact"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/wda-artifact/WebDriverAgentRunner-Runner.app.zip"
+          ls -lh "$RUNNER_TEMP/wda-artifact"
+
+      - name: Upload unsigned app bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: WebDriverAgent-unsigned-iOS-device
+          path: ${{ runner.temp }}/wda-artifact/WebDriverAgentRunner-Runner.app.zip
+          if-no-files-found: error
+          retention-days: 7
