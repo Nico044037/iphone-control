@@ -1,4 +1,4 @@
-name: Build WebDriverAgent for a physical iPhone
+name: Build WebDriverAgent IPA for a physical iPhone
 
 on:
   workflow_dispatch:
@@ -34,18 +34,23 @@ jobs:
             -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Package build output for download
+      - name: Package unsigned IPA
         run: |
           APP="$RUNNER_TEMP/wda-derived/Build/Products/Debug-iphoneos/WebDriverAgentRunner-Runner.app"
           test -d "$APP"
-          mkdir -p "$RUNNER_TEMP/wda-artifact"
-          ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/wda-artifact/WebDriverAgentRunner-Runner.app.zip"
-          ls -lh "$RUNNER_TEMP/wda-artifact"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" "$RUNNER_TEMP/wda-artifact"
+          ditto "$APP" "$RUNNER_TEMP/ipa/Payload/WebDriverAgentRunner-Runner.app"
+          (
+            cd "$RUNNER_TEMP/ipa"
+            ditto -c -k --sequesterRsrc Payload "$RUNNER_TEMP/wda-artifact/WebDriverAgentRunner-unsigned.ipa"
+          )
+          unzip -l "$RUNNER_TEMP/wda-artifact/WebDriverAgentRunner-unsigned.ipa" | head -30
+          ls -lh "$RUNNER_TEMP/wda-artifact/WebDriverAgentRunner-unsigned.ipa"
 
-      - name: Upload unsigned app bundle
+      - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
-          name: WebDriverAgent-unsigned-iOS-device
-          path: ${{ runner.temp }}/wda-artifact/WebDriverAgentRunner-Runner.app.zip
+          name: WebDriverAgent-unsigned-IPA
+          path: ${{ runner.temp }}/wda-artifact/WebDriverAgentRunner-unsigned.ipa
           if-no-files-found: error
           retention-days: 7
