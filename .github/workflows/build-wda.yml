@@ -7,7 +7,7 @@ on:
       - ".github/workflows/build-wda.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -40,19 +40,19 @@ jobs:
           test -d "$APP"
           mkdir -p "$RUNNER_TEMP/ipa/Payload" "$RUNNER_TEMP/wda-artifact"
           ditto "$APP" "$RUNNER_TEMP/ipa/Payload/WebDriverAgentRunner-Runner.app"
-          # Debug symbols are not part of an installable app and can confuse signing tools.
           find "$RUNNER_TEMP/ipa/Payload" -name '*.dSYM' -type d -prune -exec rm -rf {} +
           (
             cd "$RUNNER_TEMP/ipa"
-            ditto -c -k --sequesterRsrc --keepParent Payload "$RUNNER_TEMP/wda-artifact/WebDriverAgentRunner-unsigned.ipa"
+            /usr/bin/zip -qry "$RUNNER_TEMP/wda-artifact/WebDriverAgentRunner-unsigned.ipa" Payload
           )
+          test -f "$RUNNER_TEMP/wda-artifact/WebDriverAgentRunner-unsigned.ipa"
           unzip -l "$RUNNER_TEMP/wda-artifact/WebDriverAgentRunner-unsigned.ipa" | head -30
           ls -lh "$RUNNER_TEMP/wda-artifact/WebDriverAgentRunner-unsigned.ipa"
 
-      - name: Upload unsigned IPA
-        uses: actions/upload-artifact@v4
+      - name: Publish direct IPA download on GitHub Releases
+        uses: softprops/action-gh-release@v2
         with:
-          name: WebDriverAgent-unsigned-IPA
-          path: ${{ runner.temp }}/wda-artifact/WebDriverAgentRunner-unsigned.ipa
-          if-no-files-found: error
-          retention-days: 7
+          tag_name: wda-ipa-${{ github.run_number }}
+          name: WebDriverAgent IPA build ${{ github.run_number }}
+          prerelease: true
+          files: ${{ runner.temp }}/wda-artifact/WebDriverAgentRunner-unsigned.ipa
